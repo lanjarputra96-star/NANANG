@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Markas Kelas 3 - Sistem Presensi & Karakter Siswa</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <!-- Library Pemindai Kamera -->
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <!-- Library Generator QR Code -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'DM Sans', sans-serif; }
+    .nav-item { transition: all 0.2s; }
+    .nav-item:hover, .nav-item.active { background: rgba(99,102,241,0.1); color: #6366f1; }
+    .view { display: none; }
+    .view.active { display: block; }
+    .status-btn:active, .type-btn:active { transform: scale(0.95); }
+    #reader video, #reader-character video { border-radius: 0.75rem; object-fit: cover; }
+  </style>
+</head>
+<body class="min-h-screen flex bg-gray-50">
+
+  <!-- Sidebar Navigasi -->
+  <aside class="w-64 bg-white border-r border-gray-200 flex flex-col fixed h-full z-10">
+    <div class="p-5 border-b border-gray-100">
+      <h1 class="text-xl font-bold text-indigo-600">🏫 MARKAS KELAS 3</h1>
+      <p class="text-xs text-gray-400 mt-1">Presensi & Jurnal Karakter</p>
+    </div>
+    <nav class="flex-1 p-3 space-y-1" id="nav-menu">
+      <button class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium" data-view="absensi"><i data-lucide="qr-code" class="w-4 h-4"></i><span>Absensi Kamera</span></button>
+      <button class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium" data-view="add"><i data-lucide="plus-circle" class="w-4 h-4"></i><span>Catatan Karakter</span></button>
+      <button class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium" data-view="students"><i data-lucide="users" class="w-4 h-4"></i><span>Kelola Data Siswa</span></button>
+      <button class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium" data-view="points"><i data-lucide="star" class="w-4 h-4"></i><span>Poin Karakter</span></button>
+      <button class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium" data-view="absensi-recap"><i data-lucide="calendar-days" class="w-4 h-4"></i><span>Rekap & Laporan</span></button>
+      <button class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium" data-view="dashboard"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Dashboard</span></button>
+    </nav>
+  </aside>
+
+  <!-- Konten Utama -->
+  <main class="ml-64 flex-1 p-6 min-h-screen">
+
+    <!-- View Absensi (Sekali Klik Save) -->
+    <div class="view active" id="view-absensi">
+      <h2 class="text-2xl font-bold text-gray-800 mb-6">📷 Presensi Harian Siswa</h2>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-6xl">
+        
+        <!-- Form Manual -->
+        <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm space-y-4">
+          <h3 class="font-semibold text-gray-700 text-lg">Input Langsung (Sekali Klik)</h3>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">Pilih Siswa</label>
+            <select id="absensi-student" class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-300 outline-none">
+              <option value="">-- Pilih Nama Siswa --</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Catatan Tambahan (Opsional)</label>
+            <input type="text" id="absensi-notes" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none" placeholder="Misal: Sakit demam / Izin acara keluarga">
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-3">Klik Status Untuk Langsung Menyimpan:</label>
+            <div class="grid grid-cols-3 gap-3">
+              <button type="button" onclick="quickSaveAbsensi('Hadir')" class="status-btn flex flex-col items-center gap-2 p-3.5 rounded-xl border-2 border-green-200 bg-green-50 hover:bg-green-100 transition-all">
+                <span class="text-3xl">✅</span><span class="text-xs font-bold text-green-700">HADIR</span>
+              </button>
+              <button type="button" onclick="quickSaveAbsensi('Izin')" class="status-btn flex flex-col items-center gap-2 p-3.5 rounded-xl border-2 border-yellow-200 bg-yellow-50 hover:bg-yellow-100 transition-all">
+                <span class="text-3xl">🟡</span><span class="text-xs font-bold text-yellow-700">IZIN</span>
+              </button>
+              <button type="button" onclick="quickSaveAbsensi('Sakit')" class="status-btn flex flex-col items-center gap-2 p-3.5 rounded-xl border-2 border-red-200 bg-red-50 hover:bg-red-100 transition-all">
+                <span class="text-3xl">🤒</span><span class="text-xs font-bold text-red-700">SAKIT</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="absensi-result-message" class="hidden text-sm p-3 rounded-lg font-medium"></div>
+        </div>
+
+        <!-- Pemindai Kamera -->
+        <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm flex flex-col">
+          <h3 class="font-semibold text-gray-700 text-lg mb-4">Pemindai QR Code Kamera</h3>
+          <div id="reader" class="w-full bg-gray-100 rounded-xl overflow-hidden min-h-[250px]"></div>
+          <div class="flex gap-3 mt-4">
+            <button type="button" id="start-camera-btn" class="flex-1 px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="camera" class="w-4 h-4"></i><span>Buka Kamera</span>
+            </button>
+            <button type="button" id="stop-camera-btn" class="hidden flex-1 px-4 py-2.5 bg-red-100 text-red-600 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="camera-off" class="w-4 h-4"></i><span>Matikan Kamera</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel Hari Ini -->
+      <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm mt-6 max-w-6xl">
+        <h3 class="font-semibold text-gray-700 text-lg mb-4">Presensi Terdaftar Hari Ini</h3>
+        <div id="absensi-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+        <p id="absensi-empty" class="text-gray-400 text-sm text-center py-4">Belum ada siswa yang presensi hari ini.</p>
+      </div>
+    </div>
+
+    <!-- View Tambah Catatan Karakter -->
+    <div class="view" id="view-add">
+      <h2 class="text-2xl font-bold text-gray-800 mb-6">📝 Catatan Karakter & Kedisiplinan</h2>
+      
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 max-w-6xl">
+        <!-- Form Input Catatan -->
+        <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm space-y-5">
+          <h3 class="font-semibold text-gray-700 text-lg">Input Catatan Karakter</h3>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Pilih Siswa</label>
+            <select id="input-student" class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-indigo-300 outline-none">
+              <option value="">-- Pilih Nama Siswa --</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Keterangan / Detail Kejadian</label>
+            <input type="text" id="input-notes" class="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none" placeholder="Misal: Membantu teman / Terlambat masuk kelas">
+          </div>
+
+          <div>
+            <p class="block text-sm font-medium text-gray-700 mb-3">Klik Tipe Catatan Untuk Langsung Menyimpan:</p>
+            <div class="grid grid-cols-3 gap-3">
+              <button type="button" onclick="quickSaveCharacter('apresiasi', 20, 'Apresiasi Sederhana')" class="type-btn flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-green-200 bg-green-50 hover:bg-green-100 transition-all">
+                <span class="text-3xl">🟢</span>
+                <span class="text-xs font-bold text-green-700">APRESIASI (+20)</span>
+              </button>
+              <button type="button" onclick="quickSaveCharacter('izin', -5, 'Izin Keluar Kelas')" class="type-btn flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-yellow-200 bg-yellow-50 hover:bg-yellow-100 transition-all">
+                <span class="text-3xl">🟡</span>
+                <span class="text-xs font-bold text-yellow-700">IZIN KELUAR (-5)</span>
+              </button>
+              <button type="button" onclick="quickSaveCharacter('peringatan', -10, 'Peringatan Kedisiplinan')" class="type-btn flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-red-200 bg-red-50 hover:bg-red-100 transition-all">
+                <span class="text-3xl">🔴</span>
+                <span class="text-xs font-bold text-red-700">PERINGATAN (-10)</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="form-message" class="hidden text-sm p-3 rounded-lg font-medium"></div>
+        </div>
+
+        <!-- Pemindai Barcode / QR Code Kamera untuk Karakter -->
+        <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm flex flex-col">
+          <h3 class="font-semibold text-gray-700 text-lg mb-4">Pemindai Barcode / QR Code Siswa</h3>
+          <div id="reader-character" class="w-full bg-gray-100 rounded-xl overflow-hidden min-h-[250px]"></div>
+          <div class="flex gap-3 mt-4">
+            <button type="button" id="start-char-camera-btn" class="flex-1 px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="camera" class="w-4 h-4"></i><span>Buka Kamera</span>
+            </button>
+            <button type="button" id="stop-char-camera-btn" class="hidden flex-1 px-4 py-2.5 bg-red-100 text-red-600 rounded-lg text-sm font-medium hover:bg-red-200 transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="camera-off" class="w-4 h-4"></i><span>Matikan Kamera</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kelola Data Siswa, QR Code Generator & Hapus -->
+    <div class="view" id="view-students">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">👨‍🎓 Kelola Data Siswa & QR Code</h2>
+        <button onclick="deleteAllStudents()" class="px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-lg text-sm font-semibold hover:bg-red-100 flex items-center gap-2 self-start md:self-auto">
+          <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus Seluruh Data Siswa
+        </button>
+      </div>
+      
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <!-- Import Excel / CSV -->
+        <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm space-y-4">
+          <h3 class="font-semibold text-gray-700 text-lg">1. Import Data via Excel / CSV</h3>
+          <p class="text-xs text-gray-500">Gunakan format file CSV untuk memasukkan seluruh daftar nama siswa sekaligus.</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="downloadExcelTemplate()" class="px-3 py-2 bg-indigo-50 border border-indigo-200 text-indigo-600 rounded-lg text-xs font-semibold hover:bg-indigo-100 transition-colors flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Format Excel
+            </button>
+          </div>
+          <div class="pt-2">
+            <input type="file" id="csv-file-input" accept=".csv" class="block w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer">
+          </div>
+        </div>
+
+        <!-- Input Siswa Satu per Satu -->
+        <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm space-y-4">
+          <h3 class="font-semibold text-gray-700 text-lg">2. Tambah Siswa Satu per Satu</h3>
+          <div class="flex gap-2">
+            <input type="text" id="single-student-name" class="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none" placeholder="Masukkan Nama Lengkap Siswa...">
+            <button type="button" onclick="addSingleStudent()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors">Tambah</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabel Daftar Siswa & Download QR Code -->
+      <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-semibold text-gray-700 text-lg">Database Siswa & Kartu QR Code</h3>
+          <span id="student-count-badge" class="text-xs bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full font-bold">0 Siswa</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm text-gray-600">
+            <thead class="bg-gray-50 text-gray-700 border-b">
+              <tr>
+                <th class="p-3">No</th>
+                <th class="p-3">Nama Siswa</th>
+                <th class="p-3">Aksi QR Code</th>
+                <th class="p-3 text-center">Hapus</th>
+              </tr>
+            </thead>
+            <tbody id="student-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- View Poin Karakter -->
+    <div class="view" id="view-points">
+      <h2 class="text-2xl font-bold text-gray-800 mb-6">⭐ Rekap Poin Karakter Siswa</h2>
+      <div id="points-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+
+    <!-- View Rekap & Laporan -->
+    <div class="view" id="view-absensi-recap">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <h2 class="text-2xl font-bold text-gray-800">📊 Rekap & Laporan Riwayat</h2>
+        <button onclick="exportCSV()" class="px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 flex items-center gap-2 self-start md:self-auto">
+          <i data-lucide="download" class="w-4 h-4"></i><span>Unduh Excel / CSV</span>
+        </button>
+      </div>
+
+      <!-- Filter Rekapitulasi -->
+      <div class="bg-white rounded-xl p-4 border border-gray-100 shadow-sm mb-6 flex flex-wrap gap-4 items-center">
+        <span class="text-sm font-medium text-gray-700">Filter Periode:</span>
+        <select id="recap-filter" onchange="renderRecapTable()" class="border border-gray-200 rounded-lg px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-indigo-300">
+          <option value="all">Semua Riwayat</option>
+          <option value="daily">Harian (Hari Ini)</option>
+          <option value="weekly">Mingguan (7 Hari Terakhir)</option>
+          <option value="monthly">Bulanan (Bulan Ini)</option>
+          <option value="semester">Semester Ini (6 Bulan)</option>
+        </select>
+      </div>
+
+      <div class="bg-white rounded-xl p-6 border border-gray-100 shadow-sm overflow-x-auto">
+        <table class="w-full text-left text-sm text-gray-600">
+          <thead class="bg-gray-50 text-gray-700 border-b">
+            <tr>
+              <th class="p-3">No</th>
+              <th class="p-3">Siswa</th>
+              <th class="p-3">Tipe/Status</th>
+              <th class="p-3">Poin</th>
+              <th class="p-3">Waktu</th>
+              <th class="p-3">Tanggal</th>
+              <th class="p-3">Catatan</th>
+              <th class="p-3 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="recap-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- View Dashboard -->
+    <div class="view" id="view-dashboard">
+      <h2 class="text-2xl font-bold text-gray-800 mb-6">📈 Dashboard Markas Kelas 3</h2>
+      <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <p class="text-xs text-gray-500 font-medium">Presensi Hari Ini</p>
+          <p class="text-3xl font-bold text-green-600 mt-1" id="stat-hadir-num">0</p>
+        </div>
+        <div class="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <p class="text-xs text-gray-500 font-medium">Total Catatan Apresiasi (+20)</p>
+          <p class="text-3xl font-bold text-indigo-600 mt-1" id="stat-apresiasi-num">0</p>
+        </div>
+        <div class="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+          <p class="text-xs text-gray-500 font-medium">Total Catatan Peringatan (-10)</p>
+          <p class="text-3xl font-bold text-red-600 mt-1" id="stat-peringatan-num">0</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Container Rahasia untuk Render QR Code PNG -->
+  <div class="hidden" id="qr-temp-container"></div>
+
+  <script>
+    const defaultStudents = [
+      'Adilla Syafa\'atunnisa Wibowo','ALKABIRU KARIM','ALMASHYRA RUMAISHA SIREGAR','ALQUEENSHAFA ZARINAZAN WIDODO',
+      'ALULA SHAHIN PERMANA','ALVARENDRA ABQORY HAYFA','Annasya Faradina Arafah','AQILA GRABINA YAHYA',
+      'Arshaka Vierendra Shafwan','AURANTIASYA SHAKILA ANWAR','Azka Maulana Fadhil','DILFI NATHAN RAJENDRA',
+      'Fathan Yazid Hermanta','FLORENT ANGELICCA. HR','HAMIZAN FERDIAN','M. ALFARIZI SHAGUFTA ALI',
+      'MUHAMMAD AL FATIH','Muhammad Al Kahfi','MUHAMMAD ARSHYAD NAWAWI','MUHAMMAD BILAL AR-RASHIF DARMAWAN',
+      'MUHAMMAD BYANTARA FANGGIDAE','MUHAMMAD HELMI','MUHAMMAD RAGIL OCTORA','QIARRA NATHANIA WIBOWO',
+      'Rafif Soediro Ramadhan','RAKA ALBARRA DZAKI','SAKHA RAJENDRA PUTRA JOEY','SULTAN KIANDRA AL AMIN','Zahreen Tsabita'
+    ];
+
+    let studentNames = JSON.parse(localStorage.getItem('markas3_students')) || defaultStudents;
+    let allRecords = JSON.parse(localStorage.getItem('markas3_records')) || [];
+    let html5QrcodeScanner = null;
+    let charQrcodeScanner = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      populateStudentDropdowns();
+      renderAll();
+      setupCSVImporter();
+    });
+
+    function saveStudents() {
+      localStorage.setItem('markas3_students', JSON.stringify(studentNames));
+      populateStudentDropdowns();
+      renderStudentTable();
+      renderPoints();
+    }
+
+    function saveRecords() {
+      localStorage.setItem('markas3_records', JSON.stringify(allRecords));
+      renderAll();
+    }
+
+    function populateStudentDropdowns() {
+      const selects = [document.getElementById('absensi-student'), document.getElementById('input-student')];
+      selects.forEach(select => {
+        select.innerHTML = '<option value="">-- Pilih Nama Siswa --</option>';
+        studentNames.sort().forEach(name => {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          select.appendChild(opt);
+        });
+      });
+    }
+
+    // Navigasi View
+    document.getElementById('nav-menu').addEventListener('click', e => {
+      const btn = e.target.closest('[data-view]');
+      if (!btn) return;
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + btn.dataset.view).classList.add('active');
+      if (btn.dataset.view !== 'absensi') stopCamera();
+      if (btn.dataset.view !== 'add') stopCharCamera();
+    });
+
+    // PRESENSI SEKALI KLIK
+    function quickSaveAbsensi(status) {
+      const student = document.getElementById('absensi-student').value;
+      const notes = document.getElementById('absensi-notes').value.trim();
+
+      if (!student) {
+        showMsg('absensi-result-message', '⚠️ Silakan pilih nama siswa lebih dulu!', true);
+        return;
+      }
+
+      addRecord(student, 'absensi', status, 0, notes || '-');
+      showMsg('absensi-result-message', `✅ Presensi "${status}" untuk ${student} berhasil disimpan!`, false);
+      document.getElementById('absensi-notes').value = '';
+    }
+
+    // CATATAN KARAKTER SEKALI KLIK
+    function quickSaveCharacter(type, points, defaultCat) {
+      const student = document.getElementById('input-student').value;
+      const notes = document.getElementById('input-notes').value.trim();
+
+      if (!student) {
+        showMsg('form-message', '⚠️ Silakan pilih nama siswa lebih dulu!', true);
+        return;
+      }
+
+      addRecord(student, type, defaultCat, points, notes || '-');
+      showMsg('form-message', `✅ Catatan (${points > 0 ? '+' : ''}${points} Poin) tersimpan untuk ${student}!`, false);
+      document.getElementById('input-notes').value = '';
+    }
+
+    function addRecord(student, type, statusOrCat, points, notes) {
+      const newRecord = {
+        id: Date.now(),
+        student: student,
+        type: type,
+        statusOrCat: statusOrCat,
+        points: points,
+        date: new Date().toLocaleDateString('id-ID'),
+        timestamp: Date.now(),
+        time: new Date().toLocaleTimeString('id-ID'),
+        notes: notes
+      };
+      allRecords.unshift(newRecord);
+      saveRecords();
+    }
+
+    // TAMBAH SISWA
+    function addSingleStudent() {
+      const input = document.getElementById('single-student-name');
+      const name = input.value.trim();
+      if (!name) return;
+      if (studentNames.includes(name)) {
+        alert("Nama siswa ini sudah ada dalam database!");
+        return;
+      }
+      studentNames.push(name);
+      saveStudents();
+      input.value = '';
+    }
+
+    // FITUR HAPUS SISWA
+    function deleteSingleStudent(index) {
+      const studentName = studentNames[index];
+      if (confirm(`Apakah Anda yakin ingin menghapus siswa "${studentName}" dari database?`)) {
+        studentNames.splice(index, 1);
+        saveStudents();
+      }
+    }
+
+    function deleteAllStudents() {
+      if (confirm("⚠️ PERINGATAN BERSYARAT:\nApakah Anda yakin ingin menghapus SELURUH data siswa?")) {
+        if (confirm("Tindakan ini tidak bisa dibatalkan. Hapus semua siswa sekarang?")) {
+          studentNames = [];
+          saveStudents();
+        }
+      }
+    }
+
+    function downloadExcelTemplate() {
+      const csvContent = "data:text/csv;charset=utf-8,Nama Siswa\nSiswa Sample 1\nSiswa Sample 2";
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", "Format_Input_Siswa_Kelas3.csv");
+      document.body.appendChild(link);
+      link.click();
+    }
+
+    function setupCSVImporter() {
+      document.getElementById('csv-file-input').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          const lines = evt.target.result.split('\n');
+          let addedCount = 0;
+
+          lines.forEach((line, index) => {
+            const cleanName = line.replace('\r', '').trim();
+            if (index > 0 && cleanName && !studentNames.includes(cleanName)) {
+              studentNames.push(cleanName);
+              addedCount++;
+            }
+          });
+
+          saveStudents();
+          alert(`Berhasil mengimpor ${addedCount} nama siswa baru!`);
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    // GENERATOR QR CODE PNG
+    function downloadQRCodePNG(studentName) {
+      const container = document.getElementById("qr-temp-container");
+      container.innerHTML = "";
+
+      // Generate QR Code
+      new QRCode(container, {
+        text: studentName,
+        width: 250,
+        height: 250,
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      setTimeout(() => {
+        const qrImage = container.querySelector("img");
+        if (!qrImage) return;
+
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        const size = 300;
+        
+        canvas.width = size;
+        canvas.height = size + 60; // Ruang ekstra di bawah untuk label nama
+
+        // Background Putih
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Render Gambar QR
+        ctx.drawImage(qrImage, 25, 20, 250, 250);
+
+        // Teks Nama Siswa
+        ctx.fillStyle = "#1E293B";
+        ctx.font = "bold 14px 'DM Sans', sans-serif";
+        ctx.textAlign = "center";
+        
+        // Pemotong teks jika terlalu panjang
+        let displayTitle = studentName;
+        if (displayTitle.length > 28) {
+          displayTitle = displayTitle.substring(0, 25) + "...";
+        }
+        ctx.fillText(displayTitle, size / 2, size + 35);
+
+        // Download PNG
+        const link = document.createElement("a");
+        link.download = `QRCode_${studentName.replace(/\s+/g, '_')}.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      }, 300);
+    }
+
+    // HAPUS RIWAYAT RECORD
+    function deleteRecord(id) {
+      if (confirm("Apakah Anda yakin ingin menghapus catatan riwayat ini?")) {
+        allRecords = allRecords.filter(r => r.id !== id);
+        saveRecords();
+      }
+    }
+
+    // KAMERA SCANNER ABSENSI
+    document.getElementById('start-camera-btn').addEventListener('click', () => {
+      document.getElementById('start-camera-btn').classList.add('hidden');
+      document.getElementById('stop-camera-btn').classList.remove('hidden');
+
+      html5QrcodeScanner = new Html5Qrcode("reader");
+      html5QrcodeScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        (decodedText) => {
+          const matched = studentNames.find(s => s.toLowerCase().includes(decodedText.toLowerCase()));
+          if (matched) {
+            document.getElementById('absensi-student').value = matched;
+            showMsg('absensi-result-message', `🎯 Terdeteksi QR: ${matched}. Silakan klik tombol status di bawah.`, false);
+          } else {
+            showMsg('absensi-result-message', `⚠️ QR Code: "${decodedText}" tidak terdaftar di database.`, true);
+          }
+        },
+        () => {}
+      ).catch(err => {
+        alert("Gagal membuka kamera: " + err);
+        stopCamera();
+      });
+    });
+
+    document.getElementById('stop-camera-btn').addEventListener('click', stopCamera);
+
+    function stopCamera() {
+      if (html5QrcodeScanner) {
+        html5QrcodeScanner.stop().then(() => {
+          html5QrcodeScanner.clear();
+          resetCameraUI();
+        }).catch(() => resetCameraUI());
+      } else {
+        resetCameraUI();
+      }
+    }
+
+    function resetCameraUI() {
+      document.getElementById('start-camera-btn').classList.remove('hidden');
+      document.getElementById('stop-camera-btn').classList.add('hidden');
+    }
+
+    // KAMERA SCANNER CATATAN KARAKTER
+    document.getElementById('start-char-camera-btn').addEventListener('click', () => {
+      document.getElementById('start-char-camera-btn').classList.add('hidden');
+      document.getElementById('stop-char-camera-btn').classList.remove('hidden');
+
+      charQrcodeScanner = new Html5Qrcode("reader-character");
+      charQrcodeScanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        (decodedText) => {
+          const matched = studentNames.find(s => s.toLowerCase().includes(decodedText.toLowerCase()));
+          if (matched) {
+            document.getElementById('input-student').value = matched;
+            showMsg('form-message', `🎯 Terdeteksi QR: ${matched}. Silakan pilih tipe catatan di bawah.`, false);
+          } else {
+            showMsg('form-message', `⚠️ QR Code: "${decodedText}" tidak terdaftar di database.`, true);
+          }
+        },
+        () => {}
+      ).catch(err => {
+        alert("Gagal membuka kamera: " + err);
+        stopCharCamera();
+      });
+    });
+
+    document.getElementById('stop-char-camera-btn').addEventListener('click', stopCharCamera);
+
+    function stopCharCamera() {
+      if (charQrcodeScanner) {
+        charQrcodeScanner.stop().then(() => {
+          charQrcodeScanner.clear();
+          resetCharCameraUI();
+        }).catch(() => resetCharCameraUI());
+      } else {
+        resetCharCameraUI();
+      }
+    }
+
+    function resetCharCameraUI() {
+      document.getElementById('start-char-camera-btn').classList.remove('hidden');
+      document.getElementById('stop-char-camera-btn').classList.add('hidden');
+    }
+
+    // RENDER SEMUA TAMPILAN
+    function renderAll() {
+      renderTodayAbsensi();
+      renderPoints();
+      renderRecapTable();
+      renderStudentTable();
+      renderStats();
+    }
+
+    function renderTodayAbsensi() {
+      const today = new Date().toLocaleDateString('id-ID');
+      const absensiList = document.getElementById('absensi-list');
+      absensiList.innerHTML = '';
+      const todayAbsensi = allRecords.filter(r => r.type === 'absensi' && r.date === today);
+      document.getElementById('absensi-empty').style.display = todayAbsensi.length ? 'none' : 'block';
+
+      todayAbsensi.forEach(r => {
+        absensiList.innerHTML += `
+          <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg text-sm border border-gray-100">
+            <div><strong>${r.student}</strong> <span class="text-xs text-gray-400">(${r.time})</span></div>
+            <span class="px-2.5 py-1 text-xs rounded-full font-semibold ${r.statusOrCat === 'Hadir' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}">${r.statusOrCat}</span>
+          </div>`;
+      });
+    }
+
+    function renderStudentTable() {
+      const tbody = document.getElementById('student-table-body');
+      tbody.innerHTML = '';
+      document.getElementById('student-count-badge').innerText = `${studentNames.length} Siswa`;
+
+      studentNames.sort().forEach((name, idx) => {
+        tbody.innerHTML += `
+          <tr class="border-b hover:bg-gray-50">
+            <td class="p-3">${idx + 1}</td>
+            <td class="p-3 font-semibold text-gray-800">${name}</td>
+            <td class="p-3">
+              <button onclick="downloadQRCodePNG('${name}')" class="px-3 py-1.5 bg-indigo-50 border border-indigo-200 text-indigo-600 rounded-lg text-xs font-medium hover:bg-indigo-100 flex items-center gap-1.5">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> PNG QR Code
+              </button>
+            </td>
+            <td class="p-3 text-center">
+              <button onclick="deleteSingleStudent(${idx})" class="p-1.5 bg-red-50 text-red-600 rounded hover:bg-red-100" title="Hapus Siswa">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>`;
+      });
+      lucide.createIcons();
+    }
+
+    function renderPoints() {
+      const pointsContainer = document.getElementById('points-container');
+      pointsContainer.innerHTML = '';
+
+      studentNames.sort().forEach(student => {
+        const studentRecords = allRecords.filter(r => r.student === student);
+        const totalPoints = studentRecords.reduce((sum, r) => sum + r.points, 0);
+
+        pointsContainer.innerHTML += `
+          <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex justify-between items-center">
+            <div>
+              <p class="font-bold text-gray-800 text-sm">${student}</p>
+              <p class="text-xs text-gray-400 mt-0.5">${studentRecords.length} Total Riwayat</p>
+            </div>
+            <div class="text-right">
+              <span class="text-lg font-extrabold ${totalPoints >= 0 ? 'text-indigo-600' : 'text-red-500'}">
+                ${totalPoints > 0 ? '+' : ''}${totalPoints}
+              </span>
+              <span class="text-xs text-gray-400 block">Poin</span>
+            </div>
+          </div>`;
+      });
+    }
+
+    function renderRecapTable() {
+      const filter = document.getElementById('recap-filter').value;
+      const tbody = document.getElementById('recap-table-body');
+      tbody.innerHTML = '';
+
+      const now = Date.now();
+      const filtered = allRecords.filter(r => {
+        if (filter === 'daily') return r.date === new Date().toLocaleDateString('id-ID');
+        if (filter === 'weekly') return (now - r.timestamp) <= (7 * 24 * 60 * 60 * 1000);
+        if (filter === 'monthly') return (now - r.timestamp) <= (30 * 24 * 60 * 60 * 1000);
+        if (filter === 'semester') return (now - r.timestamp) <= (180 * 24 * 60 * 60 * 1000);
+        return true;
+      });
+
+      filtered.forEach((r, idx) => {
+        tbody.innerHTML += `
+          <tr class="border-b hover:bg-gray-50">
+            <td class="p-3">${idx + 1}</td>
+            <td class="p-3 font-medium text-gray-800">${r.student}</td>
+            <td class="p-3"><span class="px-2 py-0.5 text-xs rounded font-semibold ${r.type === 'apresiasi' ? 'bg-green-100 text-green-700' : r.type === 'peringatan' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}">${r.statusOrCat}</span></td>
+            <td class="p-3 font-bold ${r.points > 0 ? 'text-green-600' : r.points < 0 ? 'text-red-600' : 'text-gray-400'}">${r.points > 0 ? '+' : ''}${r.points}</td>
+            <td class="p-3">${r.time}</td>
+            <td class="p-3">${r.date}</td>
+            <td class="p-3">${r.notes}</td>
+            <td class="p-3 text-center">
+              <button onclick="deleteRecord(${r.id})" class="p-1.5 bg-red-50 text-red-600 rounded hover:bg-red-100" title="Hapus Catatan">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>`;
+      });
+      lucide.createIcons();
+    }
+
+    function renderStats() {
+      const today = new Date().toLocaleDateString('id-ID');
+      document.getElementById('stat-hadir-num').innerText = allRecords.filter(r => r.type === 'absensi' && r.date === today).length;
+      document.getElementById('stat-apresiasi-num').innerText = allRecords.filter(r => r.type === 'apresiasi').length;
+      document.getElementById('stat-peringatan-num').innerText = allRecords.filter(r => r.type === 'peringatan').length;
+    }
+
+    function exportCSV() {
+      let csv = 'No,Nama Siswa,Tipe,Detail,Poin,Waktu,Tanggal,Catatan\n';
+      allRecords.forEach((r, idx) => {
+        csv += `${idx + 1},"${r.student}",${r.type},"${r.statusOrCat}",${r.points},${r.time},${r.date},"${r.notes}"\n`;
+      });
+      const encodedUri = encodeURI('data:text/csv;charset=utf-8,' + csv);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `Rekap_Markas_Kelas_3.csv`);
+      document.body.appendChild(link);
+      link.click();
+    }
+
+    function showMsg(id, msg, isErr) {
+      const el = document.getElementById(id);
+      el.innerText = msg;
+      el.className = `text-sm p-3 rounded-lg mt-2 ${isErr ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 4000);
+    }
+  </script>
+</body>
+</html>
